@@ -56,6 +56,19 @@ const STUN_SERVERS: RTCIceServer[] = [
   { urls: "stun:stun.l.google.com:19302" },
 ];
 
+function friendlyConnection(state: string): string {
+  return ({
+    new: "menunggu",
+    checking: "mencari sambungan",
+    connecting: "menyambungkan",
+    connected: "tersambung",
+    completed: "tersambung",
+    disconnected: "terputus",
+    failed: "belum berhasil",
+    closed: "selesai",
+  } as Record<string, string>)[state] ?? "berlangsung";
+}
+
 export default function DirectConversation({
   userId,
   identity,
@@ -74,9 +87,9 @@ export default function DirectConversation({
 }: Props) {
   const [messages, setMessages] = useState<ChatMessage[]>(initialMessages);
   const [draft, setDraft] = useState("");
-  const [channelStatus, setChannelStatus] = useState(peer.kind === "ai" ? "Chat realtime terhubung" : "Menghubungkan...");
+  const [channelStatus, setChannelStatus] = useState(peer.kind === "ai" ? "Siap ngobrol" : "Sebentar, menyambungkan obrolan...");
   const [aiBusy, setAiBusy] = useState(false);
-  const [callStatus, setCallStatus] = useState(mode === "chat" ? "" : mode === "outgoing" ? "Memanggil..." : "Menerima panggilan...");
+  const [callStatus, setCallStatus] = useState(mode === "chat" ? "" : mode === "outgoing" ? "Memanggil..." : "Menyiapkan panggilan...");
   const [localStream, setLocalStream] = useState<MediaStream | null>(null);
   const [remoteStream, setRemoteStream] = useState<MediaStream | null>(null);
   const [callError, setCallError] = useState("");
@@ -175,9 +188,9 @@ export default function DirectConversation({
       stream = await navigator.mediaDevices.getUserMedia({ audio: true, video: mediaType === "video" });
     } catch (error) {
       const name = error instanceof DOMException ? error.name : "";
-      if (name === "NotAllowedError") throw new Error("Izin mikrofon atau kamera ditolak. Izinkan akses di browser lalu coba lagi.");
-      if (name === "NotFoundError") throw new Error("Mikrofon atau kamera yang diperlukan tidak ditemukan.");
-      if (name === "NotReadableError") throw new Error("Mikrofon atau kamera sedang digunakan atau tidak dapat dibuka.");
+      if (name === "NotAllowedError") throw new Error("Izin mikrofon atau kamera belum diberikan. Ubah izin di browser, lalu coba lagi.");
+      if (name === "NotFoundError") throw new Error("Perangkat mikrofon atau kamera belum ditemukan.");
+      if (name === "NotReadableError") throw new Error("Mikrofon atau kamera sedang dipakai aplikasi lain.");
       throw error;
     }
     localStreamRef.current = stream;
@@ -200,14 +213,14 @@ export default function DirectConversation({
       setPeerStatus(pc.connectionState);
       if (pc.connectionState === "connected") {
         clearTimers();
-        setCallStatus("Terhubung");
+        setCallStatus("Panggilan tersambung");
       } else if (pc.connectionState === "failed" || pc.connectionState === "disconnected") {
-        setCallStatus("Koneksi terputus; mencoba kembali...");
+        setCallStatus("Sambungan terputus. Mencoba menyambungkan kembali...");
         if (recoveryTimer.current === null) {
           recoveryTimer.current = window.setTimeout(() => {
             if (pc.connectionState !== "connected" && pc.connectionState !== "closed") {
               closeCall(true);
-              setCallStatus("Koneksi gagal dipulihkan");
+              setCallStatus("Panggilan belum tersambung kembali.");
             }
           }, 15_000);
         }
@@ -220,9 +233,9 @@ export default function DirectConversation({
               pc.restartIce();
               const offer = await pc.createOffer({ iceRestart: true });
               await pc.setLocalDescription(offer);
-              if (!await sendCallSignal("offer", { sdp: offer })) throw new Error("ICE restart gagal dikirim.");
-            } catch (error) {
-              setCallError(error instanceof Error ? error.message : "ICE restart gagal.");
+              if (!await sendCallSignal("offer", { sdp: offer })) throw new Error("Sambungan ulang belum berhasil.");
+            } catch {
+              setCallError("Sambungan ulang belum berhasil. Akhiri panggilan dan coba lagi.");
             }
           }, 2_000);
         }
@@ -231,7 +244,7 @@ export default function DirectConversation({
     setupTimer.current = window.setTimeout(() => {
       if (pc.connectionState !== "connected" && pc.connectionState !== "closed") {
         closeCall(true);
-        setCallStatus("Panggilan tidak tersambung dalam 30 detik");
+        setCallStatus("Belum tersambung. Kamu bisa coba panggil lagi.");
       }
     }, 30_000);
     return pc;
@@ -250,27 +263,27 @@ export default function DirectConversation({
     try {
       if (signal.type === "rejected" || signal.type === "busy" || signal.type === "ended") {
         closeCall(false);
-        setCallStatus(signal.type === "rejected" ? "Panggilan ditolak" : signal.type === "busy" ? "Pengunjung sedang sibuk" : "Panggilan berakhir");
+        setCallStatus(signal.type === "rejected" ? "Panggilan belum diterima" : signal.type === "busy" ? "Anggota ini sedang berbincang" : "Panggilan berakhir");
         return;
       }
       if (signal.type === "accepted" && mode === "outgoing") {
-        setCallStatus("Menyiapkan media...");
+        setCallStatus("Menyiapkan suara dan gambar...");
         const pc = await createConnection();
         const offer = await pc.createOffer();
         await pc.setLocalDescription(offer);
-        if (!await sendCallSignal("offer", { sdp: offer })) throw new Error("SDP offer gagal dikirim.");
-        setCallStatus("Menghubungkan panggilan...");
+        if (!await sendCallSignal("offer", { sdp: offer })) throw new Error("Panggilan belum tersambung. Coba lagi sebentar.");
+        setCallStatus("Menyambungkan panggilan...");
         return;
       }
       if (signal.type === "offer" && signal.sdp && mode === "incoming") {
-        setCallStatus("Menerima media...");
+        setCallStatus("Menyiapkan suara dan gambar...");
         const pc = await createConnection();
         await pc.setRemoteDescription(signal.sdp);
         await applyPendingIce(pc);
         const answer = await pc.createAnswer();
         await pc.setLocalDescription(answer);
-        if (!await sendCallSignal("answer", { sdp: answer })) throw new Error("SDP answer gagal dikirim.");
-        setCallStatus("Menghubungkan panggilan...");
+        if (!await sendCallSignal("answer", { sdp: answer })) throw new Error("Panggilan belum tersambung. Coba lagi sebentar.");
+        setCallStatus("Menyambungkan panggilan...");
         return;
       }
       if (signal.type === "answer" && signal.sdp && mode === "outgoing" && pcRef.current) {
@@ -284,8 +297,8 @@ export default function DirectConversation({
       }
     } catch (error) {
       closeCall(true);
-      setCallError(error instanceof Error ? error.message : "Panggilan tidak dapat dimulai.");
-      setCallStatus("Panggilan gagal");
+      setCallError(error instanceof Error ? error.message : "Ada kendala saat memulai panggilan. Coba lagi.");
+      setCallStatus("Panggilan belum tersambung");
     }
   }, [callId, peer.userId, closeCall, mode, createConnection, sendCallSignal, applyPendingIce]);
 
@@ -297,7 +310,7 @@ export default function DirectConversation({
   useEffect(() => {
     if (mode !== "outgoing" || !callId || callStatus !== "Memanggil...") return;
     const timeout = window.setTimeout(() => {
-      setCallStatus("Tidak dijawab");
+      setCallStatus("Belum ada jawaban");
       void sendCallSignal("ended");
     }, 30_000);
     return () => window.clearTimeout(timeout);
@@ -335,7 +348,7 @@ export default function DirectConversation({
         cache: "no-store",
       });
       const result = await response.json() as { reply?: string; error?: string };
-      if (!response.ok || !result.reply) throw new Error(result.error ?? "Balasan belum tersedia.");
+      if (!response.ok || !result.reply) throw new Error("Balasan belum bisa disiapkan. Coba kirim pesan lagi sebentar.");
       const targetDelay = 3000 + Math.floor(Math.random() * 5001);
       const remaining = targetDelay - (Date.now() - started);
       if (remaining > 0) await new Promise<void>((resolve) => {
@@ -347,9 +360,9 @@ export default function DirectConversation({
         id: crypto.randomUUID(), senderId: peer.userId, senderType: "ai",
         identity: peer.identity, text: result.reply, sentAt: new Date().toISOString(),
       });
-      setChannelStatus("Chat realtime terhubung");
-    } catch (error) {
-      if (!controller.signal.aborted) setChannelStatus(error instanceof Error ? error.message : "Balasan belum tersedia.");
+      setChannelStatus("Obrolan tersambung");
+    } catch {
+      if (!controller.signal.aborted) setChannelStatus("Obrolan sedang tersendat. Coba lagi sebentar.");
     } finally {
       if (aiPending.current === controller) aiPending.current = null;
       setAiBusy(false);
@@ -387,7 +400,7 @@ export default function DirectConversation({
     let invitationSent = false;
     const onReady = async () => {
       if (!receiverReady || !senderReady) return;
-      setChannelStatus("Chat realtime terhubung");
+      setChannelStatus("Obrolan tersambung");
       if (invitationSent) return;
       invitationSent = true;
         if (mode === "chat" && isChatInitiator) {
@@ -401,7 +414,7 @@ export default function DirectConversation({
             fromId: userId,
             toId: peer.userId,
           });
-          if (!sent) setChannelStatus("Chat tersambung, tetapi status kesiapan belum terkirim");
+          if (!sent) setChannelStatus("Obrolan tersambung, tapi sapaan belum sampai ke temanmu.");
         } else if (mode === "outgoing" && callId) {
           const sent = await inboxSender.current(peer.userId, "call-invite", {
             callId,
@@ -412,16 +425,16 @@ export default function DirectConversation({
           if (!sent) console.warn("Undangan panggilan belum terkirim; akan dicoba kembali.");
         } else if (mode === "incoming" && callId) {
           const sent = await sendCallSignal("accepted");
-          if (!sent) setCallStatus("Panggilan tidak dapat diterima");
+          if (!sent) setCallStatus("Belum bisa menerima panggilan.");
         }
     };
     channel.subscribe((status) => {
       if (status === "SUBSCRIBED") { receiverReady = true; void onReady(); }
-      else if (["CHANNEL_ERROR", "TIMED_OUT"].includes(status)) setChannelStatus("Chat belum tersambung; periksa koneksi lalu coba lagi.");
+      else if (["CHANNEL_ERROR", "TIMED_OUT"].includes(status)) setChannelStatus("Obrolan belum tersambung. Periksa internetmu, lalu coba lagi.");
     });
     senderChannel.subscribe((status) => {
       if (status === "SUBSCRIBED") { senderReady = true; void onReady(); }
-      else if (["CHANNEL_ERROR", "TIMED_OUT"].includes(status)) setChannelStatus("Chat belum tersambung; periksa koneksi lalu coba lagi.");
+      else if (["CHANNEL_ERROR", "TIMED_OUT"].includes(status)) setChannelStatus("Obrolan belum tersambung. Periksa internetmu, lalu coba lagi.");
     });
     return () => {
       clearTimers();
@@ -438,7 +451,7 @@ export default function DirectConversation({
   }, [userId, peer.userId, peer.kind, mode, callId, sendCallSignal, isChatInitiator, mediaType, clearTimers, appendMessage]);
 
   useEffect(() => {
-    if (channelStatus !== "Chat realtime terhubung") return;
+    if (channelStatus !== "Obrolan tersambung") return;
     if (mode === "chat" && isChatInitiator && !peerReady) {
       const timer = window.setInterval(() => {
         void inboxSender.current(peer.userId, "chat-invite", { fromId: userId, toId: peer.userId });
@@ -456,7 +469,7 @@ export default function DirectConversation({
   async function sendMessage(event: React.FormEvent<HTMLFormElement>) {
     event.preventDefault();
     const text = draft.trim();
-    if (!text || (peer.kind === "human" && channelStatus !== "Chat realtime terhubung") || aiBusy) return;
+    if (!text || (peer.kind === "human" && channelStatus !== "Obrolan tersambung") || aiBusy) return;
     const message: ChatMessage = {
       id: crypto.randomUUID(),
       senderId: userId,
@@ -478,7 +491,7 @@ export default function DirectConversation({
       event: "chat-message",
       payload: { fromId: userId, toId: peer.userId, message },
     });
-    if (result !== "ok") setChannelStatus("Pesan gagal dikirim; buka kembali chat dan coba lagi.");
+    if (result !== "ok") setChannelStatus("Pesan belum terkirim. Coba kirim sekali lagi.");
   }
 
   return <section className="conversation-root" aria-label={"Percakapan dengan " + peer.identity}>
@@ -488,10 +501,10 @@ export default function DirectConversation({
       <button className="close-conversation" type="button" onClick={() => { closeCall(true); onClose(); }} aria-label="Tutup percakapan">×</button>
     </header>
     <p className="connection-line" role="status">{channelStatus}</p>
-    {callId && <div className="call-panel"><div className="call-panel-heading"><strong>{callStatus}</strong><button type="button" className="button button-primary" onClick={() => closeCall(true)}>Akhiri panggilan</button></div>{callError && <p className="form-error">{callError}</p>}<p>ICE: {iceStatus} · Koneksi: {peerStatus}</p>{mediaType === "audio" && <audio ref={remoteAudio} autoPlay controls />}{mediaType === "video" && <div className="video-grid"><video ref={remoteVideo} autoPlay playsInline controls aria-label="Video anggota lain" /><video ref={localVideo} autoPlay playsInline muted aria-label="Video Anda" /></div>}</div>}
-    <div className="message-area" aria-live="polite">{messages.length ? messages.map((message) => <article key={message.id} className={message.senderId === userId ? "message mine" : "message theirs"}><span className="message-avatar" aria-hidden="true">{message.senderId === userId ? "●" : peer.gender === "pria" ? "♂" : "♀"}</span><div><small>{message.identity}</small><p>{message.text}</p></div></article>) : <div className="conversation-placeholder"><span aria-hidden="true">◇</span><p>Mulai dengan sapaan. Riwayat percakapan hanya ada selama sesi aktif.</p></div>}</div>
-    <form onSubmit={sendMessage} className="message-form"><label className="sr-only" htmlFor="chat-message">Ketik pesan</label><input id="chat-message" value={draft} onChange={(event) => setDraft(event.target.value)} maxLength={2000} placeholder="Ketik pesan..." /><button disabled={(peer.kind === "human" && (channelStatus !== "Chat realtime terhubung" || (isChatInitiator && !peerReady))) || aiBusy || !draft.trim()} aria-label="Kirim pesan">➤</button></form>
-    {aiBusy && <p className="pending-reply" role="status">Sedang menyiapkan balasan...</p>}
-    {peer.kind === "human" && mode === "chat" && isChatInitiator && !peerReady && <p className="pending-reply">Menunggu {peer.identity} bergabung ke chat...</p>}
+    {callId && <div className="call-panel"><div className="call-panel-heading"><strong>{callStatus}</strong><button type="button" className="button button-primary" onClick={() => closeCall(true)}>Akhiri panggilan</button></div>{callError && <p className="form-error">{callError}</p>}<p>Suara: {friendlyConnection(iceStatus)} · Panggilan: {friendlyConnection(peerStatus)}</p>{mediaType === "audio" && <audio ref={remoteAudio} autoPlay controls aria-label="Suara anggota lain" />}{mediaType === "video" && <div className="video-grid"><video ref={remoteVideo} autoPlay playsInline controls aria-label="Video anggota lain" /><video ref={localVideo} autoPlay playsInline muted aria-label="Pratinjau videomu" /></div>}</div>}
+    <div className="message-area" aria-live="polite">{messages.length ? messages.map((message) => <article key={message.id} className={message.senderId === userId ? "message mine" : "message theirs"}><span className="message-avatar" aria-hidden="true">{message.senderId === userId ? "●" : peer.gender === "pria" ? "♂" : "♀"}</span><div><small>{message.identity}</small><p>{message.text}</p></div></article>) : <div className="conversation-placeholder"><span aria-hidden="true">◇</span><p>Mulai saja dengan “Horas”. Obrolan ini hanya ada selama sesi berlangsung.</p></div>}</div>
+    <form onSubmit={sendMessage} className="message-form"><label className="sr-only" htmlFor="chat-message">Tulis pesan</label><input id="chat-message" value={draft} onChange={(event) => setDraft(event.target.value)} maxLength={2000} placeholder="Tulis pesan..." /><button disabled={(peer.kind === "human" && (channelStatus !== "Obrolan tersambung" || (isChatInitiator && !peerReady))) || aiBusy || !draft.trim()} aria-label="Kirim pesan">➤</button></form>
+    {aiBusy && <p className="pending-reply" role="status">Sebentar, ya...</p>}
+    {peer.kind === "human" && mode === "chat" && isChatInitiator && !peerReady && <p className="pending-reply">Menunggu {peer.identity} bergabung ke obrolan...</p>}
   </section>;
 }

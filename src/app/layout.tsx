@@ -6,7 +6,7 @@ import "./globals.css";
 export const metadata: Metadata = {
   metadataBase: new URL(siteUrl()),
   title: { default: "Martarombo Online", template: "%s | Martarombo" },
-  description: "Ruang percakapan dan pengetahuan budaya Batak.",
+  description: "Tempat sesama orang Batak saling menyapa, berbagi cerita marga dan tarombo, serta mengenal adat bersama.",
 };
 
 export default function RootLayout({ children }: LayoutProps<"/">) {

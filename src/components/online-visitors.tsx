@@ -29,7 +29,7 @@ type SenderChannel = { channel: RealtimeChannel; ready: Promise<boolean> };
 
 export default function OnlineVisitors({ userId, member }: Props) {
   const [members, setMembers] = useState<TrackedMember[]>([]);
-  const [connection, setConnection] = useState("Menghubungkan ke ruang online...");
+  const [connection, setConnection] = useState("Sebentar, kami sambungkan ruang ini...");
   const [activeConversation, setActiveConversation] = useState<ActiveConversation | null>(null);
   const [incomingInvite, setIncomingInvite] = useState<Invite | null>(null);
   const membersRef = useRef<TrackedMember[]>([]);
@@ -115,10 +115,10 @@ export default function OnlineVisitors({ userId, member }: Props) {
         signalHandler.current?.(payload as CallSignal);
       });
 
-      channel.subscribe((status, error) => {
-        if (status === "SUBSCRIBED") setConnection("Terhubung");
+      channel.subscribe((status) => {
+        if (status === "SUBSCRIBED") setConnection("Tersambung");
         else if (status === "CHANNEL_ERROR" || status === "TIMED_OUT") {
-          setConnection(error?.message ?? "Koneksi ruang online terputus");
+          setConnection("Sambungan terputus. Coba muat ulang halaman.");
         }
       });
       const outgoing = supabase.channel(`martarombo:inbox:${senderId}:${userId}`, {
@@ -169,7 +169,7 @@ export default function OnlineVisitors({ userId, member }: Props) {
     channel.on("presence", { event: "leave" }, syncMembers);
     channel.subscribe(async (status) => {
       if (status === "SUBSCRIBED") {
-        setConnection("Terhubung secara langsung");
+        setConnection("Daftar anggota diperbarui langsung");
         const result = await channel.track({
           kind: "human",
           identity,
@@ -179,8 +179,8 @@ export default function OnlineVisitors({ userId, member }: Props) {
           clanId,
           clanName,
         });
-        if (result !== "ok") setConnection("Gagal membagikan status online");
-      } else if (status === "CHANNEL_ERROR" || status === "TIMED_OUT") setConnection("Koneksi ruang online terputus");
+        if (result !== "ok") setConnection("Belum berhasil menampilkan status hadirmu.");
+      } else if (status === "CHANNEL_ERROR" || status === "TIMED_OUT") setConnection("Sambungan terputus. Coba muat ulang halaman.");
     });
 
     return () => {
@@ -243,13 +243,13 @@ export default function OnlineVisitors({ userId, member }: Props) {
         <button type="button" className={groupFilter === "all" ? "chip active" : "chip"} onClick={() => setGroupFilter("all")}>Semua</button>
         {[...new Map(visibleMembers.map((entry) => [entry.groupId, entry.groupName])).entries()].map(([id, name]) => <button key={id} type="button" className={groupFilter === id ? "chip active" : "chip"} onClick={() => setGroupFilter(id)}>{name.replace("Batak ", "")}</button>)}
       </div>
-      <label className="search-control"><span className="sr-only">Cari marga atau anggota online</span><span aria-hidden="true">⌕</span><input value={memberSearch} onChange={(event) => setMemberSearch(event.target.value)} placeholder="Cari marga atau anggota..." /></label>
-      {sorted.length ? <div className="member-groups">{[...groups.entries()].map(([groupId, clans]) => <section key={groupId}><h3>{[...clans.values()][0][0].groupName}</h3>{[...clans.entries()].map(([clanId, clanMembers]) => <div key={clanId}><p className="clan-label">{clanMembers[0].clanName}</p><ul className="member-list">{clanMembers.map((visitor) => <li className="member-row" key={visitor.userId + visitor.identity}><span className="member-avatar" aria-label={visitor.gender === "pria" ? "Laki-laki" : "Perempuan"}>{visitor.gender === "pria" ? "♂" : "♀"}</span><span className="member-text"><strong>{visitor.identity}</strong><small><i className="online-dot" /> Online{visitor.userId === userId ? " · Anda" : ""}</small></span>{visitor.userId !== userId && <div className="member-actions"><button type="button" aria-label={"Chat dengan " + visitor.identity} title="Chat" onClick={() => setActiveConversation({ peer: visitor, mode: "chat", callId: null, mediaType: null, isChatInitiator: true, peerReady: visitor.kind === "ai" })}>▢</button>{visitor.kind === "human" && <><button type="button" aria-label={"Panggilan audio dengan " + visitor.identity} title="Panggilan audio" onClick={() => startCall(visitor, "audio")}>♫</button><button type="button" aria-label={"Panggilan video dengan " + visitor.identity} title="Panggilan video" onClick={() => startCall(visitor, "video")}>▣</button></>}</div>}</li>)}</ul></div>)}</section>)}</div> : <div className="list-empty"><strong>Tidak ada anggota yang cocok.</strong><p>Ubah filter atau kata pencarian untuk melihat anggota lain.</p></div>}
+      <label className="search-control"><span className="sr-only">Cari marga atau anggota yang hadir</span><span aria-hidden="true">⌕</span><input value={memberSearch} onChange={(event) => setMemberSearch(event.target.value)} placeholder="Cari nama marga..." /></label>
+      {sorted.length ? <div className="member-groups">{[...groups.entries()].map(([groupId, clans]) => <section key={groupId}><h3>{[...clans.values()][0][0].groupName}</h3>{[...clans.entries()].map(([clanId, clanMembers]) => <div key={clanId}><p className="clan-label">{clanMembers[0].clanName}</p><ul className="member-list">{clanMembers.map((visitor) => <li className="member-row" key={visitor.userId + visitor.identity}><span className="member-avatar" aria-label={visitor.gender === "pria" ? "Laki-laki" : "Perempuan"}>{visitor.gender === "pria" ? "♂" : "♀"}</span><span className="member-text"><strong>{visitor.identity}</strong><small><i className="online-dot" /> Sedang online{visitor.userId === userId ? " · Kamu" : ""}</small></span>{visitor.userId !== userId && <div className="member-actions"><button type="button" aria-label={"Sapa " + visitor.identity} title="Mulai ngobrol" onClick={() => setActiveConversation({ peer: visitor, mode: "chat", callId: null, mediaType: null, isChatInitiator: true, peerReady: visitor.kind === "ai" })}>▢</button>{visitor.kind === "human" && <><button type="button" aria-label={"Telepon " + visitor.identity} title="Panggilan suara" onClick={() => startCall(visitor, "audio")}>♫</button><button type="button" aria-label={"Panggilan video dengan " + visitor.identity} title="Panggilan video" onClick={() => startCall(visitor, "video")}>▣</button></>}</div>}</li>)}</ul></div>)}</section>)}</div> : <div className="list-empty"><strong>Belum ada yang cocok.</strong><p>Coba nama marga lain atau pilih puak berbeda.</p></div>}
     </section>
     <section className="chat-pane" aria-label="Panel percakapan">
-      {incomingInvite && <div className="incoming-call" role="alert"><strong>Panggilan {incomingInvite.mediaType} dari {incomingInvite.peer.identity}</strong><div><button type="button" className="button button-primary" onClick={() => { setActiveConversation({ peer: incomingInvite.peer, mode: "incoming", callId: incomingInvite.callId, mediaType: incomingInvite.mediaType, isChatInitiator: false, peerReady: false }); setIncomingInvite(null); }}>Terima</button><button type="button" className="button button-outline" onClick={() => { const invite = incomingInvite; setIncomingInvite(null); void sendSignal(invite.peer.userId, "call-signal", { type: "rejected", callId: invite.callId, fromId: userId, toId: invite.peer.userId }); }}>Tolak</button></div></div>}
+      {incomingInvite && <div className="incoming-call" role="alert"><strong>{incomingInvite.mediaType === "audio" ? "Panggilan suara" : "Panggilan video"} dari {incomingInvite.peer.identity}</strong><div><button type="button" className="button button-primary" onClick={() => { setActiveConversation({ peer: incomingInvite.peer, mode: "incoming", callId: incomingInvite.callId, mediaType: incomingInvite.mediaType, isChatInitiator: false, peerReady: false }); setIncomingInvite(null); }}>Terima</button><button type="button" className="button button-outline" onClick={() => { const invite = incomingInvite; setIncomingInvite(null); void sendSignal(invite.peer.userId, "call-signal", { type: "rejected", callId: invite.callId, fromId: userId, toId: invite.peer.userId }); }}>Tolak</button></div></div>}
       {activeConversation ? <DirectConversation key={activeConversation.peer.userId + ":" + (activeConversation.callId ?? "chat")} userId={userId} identity={member.identity} peer={activeConversation.peer} mode={activeConversation.mode} callId={activeConversation.callId} mediaType={activeConversation.mediaType} isChatInitiator={activeConversation.isChatInitiator} peerReady={activeConversation.peerReady} sendSignal={sendSignal} registerSignalHandler={registerSignalHandler} initialMessages={activeConversation.peer.kind === "ai" ? aiHistory[activeConversation.peer.userId] ?? [] : []} onHistoryChange={activeConversation.peer.kind === "ai" ? rememberAiHistory : undefined} initiate={activeConversation.initiate} onClose={() => setActiveConversation(null)} /> :
-        <div className="chat-empty"><div className="chat-pane-header"><span className="preview-symbol" aria-hidden="true">✦</span><div><h3>Ruang percakapan</h3><p>Pilih anggota untuk memulai</p></div></div><div className="chat-preview-body"><span className="preview-label">PERCAKAPAN PRIBADI</span><div className="empty-illustration" aria-hidden="true"><span>♧</span><span>◇</span><span>♧</span></div><h3>Cerita dimulai dari sapaan.</h3><p>Pilih anggota yang online di sebelah kiri. Pesan hanya tersedia selama sesi aktif dan tidak menjadi riwayat permanen.</p></div><div className="preview-input">Pilih anggota untuk mulai mengetik pesan <span>➜</span></div></div>}
+        <div className="chat-empty"><div className="chat-pane-header"><span className="preview-symbol" aria-hidden="true">✦</span><div><h3>Ruang percakapan</h3><p>Tempat obrolan kita dimulai</p></div></div><div className="chat-preview-body"><span className="preview-label">OBROLAN PRIBADI</span><div className="empty-illustration" aria-hidden="true"><span>♧</span><span>◇</span><span>♧</span></div><h3>Mulai dengan sapaan kecil.</h3><p>Pilih anggota di sebelah kiri dan sapa mereka. Pesan hanya tersimpan sementara selama obrolan berlangsung.</p></div><div className="preview-input">Tulis sapaanmu di sini <span>➜</span></div></div>}
     </section>
   </div>;
 }

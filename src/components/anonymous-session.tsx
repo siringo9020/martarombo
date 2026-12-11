@@ -110,7 +110,7 @@ export default function AnonymousSession({ knowledge }: { knowledge: Knowledge[]
           const existingGroup = availableGroups.find(
             (group) => group.id === existingClan.ethnic_group_id
           );
-          if (!existingGroup) throw new Error("Kelompok marga tidak ditemukan.");
+          if (!existingGroup) throw new Error("Puak untuk marga ini belum tersedia.");
           setSelectedGroupId(existingClan.ethnic_group_id);
           setSelectedClanId(existingClan.id);
           if (profile.gender === "pria" || profile.gender === "wanita") {
@@ -135,12 +135,8 @@ export default function AnonymousSession({ knowledge }: { knowledge: Knowledge[]
       }
 
       setStatus("choose");
-    } catch (error) {
-      setErrorMessage(
-        error instanceof Error
-          ? error.message
-          : "Terjadi kesalahan saat menghubungkan ke server."
-      );
+    } catch {
+      setErrorMessage("Koneksi belum siap. Periksa internetmu, lalu coba lagi.");
       setStatus("error");
     }
   }, []);
@@ -247,7 +243,7 @@ export default function AnonymousSession({ knowledge }: { knowledge: Knowledge[]
       const allocation = Array.isArray(data) ? data[0] : data;
 
       if (!allocation || typeof allocation.public_number !== "number") {
-        throw new Error("Identitas pengunjung belum berhasil dibuat.");
+        throw new Error("Nama sapaanmu belum berhasil disiapkan.");
       }
 
       setIdentity({
@@ -261,12 +257,8 @@ export default function AnonymousSession({ knowledge }: { knowledge: Knowledge[]
       });
 
       setStatus("ready");
-    } catch (error) {
-      setErrorMessage(
-        error instanceof Error
-          ? error.message
-          : "Gagal membuat identitas pengunjung."
-      );
+    } catch {
+      setErrorMessage("Belum berhasil masuk. Coba sekali lagi, ya.");
       setStatus("choose");
     }
   }
@@ -285,43 +277,43 @@ export default function AnonymousSession({ knowledge }: { knowledge: Knowledge[]
         <div className="hero-shade" />
         <div className="hero-inner">
           <div className="hero-copy">
-            <p className="hero-overline">RUANG PERCAKAPAN BATAK</p>
+            <p className="hero-overline">TEMUKAN KAWAN, JALIN PERSAUDARAAN</p>
             <h1>Martarombo <em>Online</em></h1>
-            <p className="hero-lead">Terhubung, berbincang, dan mengenal sesama orang Batak dalam satu ruang percakapan yang lebih dekat dengan akar budaya.</p>
-            <a className="hero-action" href="#komunitas">Lihat ruang percakapan <span aria-hidden="true">↗</span></a>
+            <p className="hero-lead">Di sini, sesama orang Batak bisa saling menyapa, berbagi cerita, dan mengenal marga serta adat satu sama lain.</p>
+            <a className="hero-action" href="#komunitas">Lihat siapa yang sedang menyapa <span aria-hidden="true">↗</span></a>
             <div className="hero-benefits" aria-label="Manfaat Martarombo">
-              <span><b aria-hidden="true">♧</b>Berbincang<br />sesama Batak</span>
-              <span><b aria-hidden="true">◇</b>Mengenal marga<br />dan tarombo</span>
-              <span><b aria-hidden="true">▤</b>Memperdalam<br />budaya dan adat</span>
+              <span><b aria-hidden="true">♧</b>Ngobrol dengan<br />sesama Batak</span>
+              <span><b aria-hidden="true">◇</b>Bercerita tentang<br />marga dan tarombo</span>
+              <span><b aria-hidden="true">▤</b>Belajar adat<br />bersama</span>
             </div>
           </div>
           <section className="join-card" aria-label="Form masuk Martarombo">
             <span className="card-ornament" aria-hidden="true">◇</span>
-            <p className="eyebrow">MULAI PERCAKAPAN</p>
-            <h2>Mulai Sekarang di Martarombo</h2>
-            <p className="join-intro">Pilih identitas Batak Anda untuk langsung bergabung dalam percakapan. Tidak perlu membuat akun.</p>
-            {status === "loading" && <div className="form-state" role="status"><span className="spinner" /> Menyiapkan sesi pengunjung...</div>}
-            {status === "assigning" && <div className="form-state" role="status"><span className="spinner" /> Membentuk identitas sementara...</div>}
-            {status === "error" && <div className="form-state error-state" role="alert"><strong>Koneksi belum berhasil.</strong><p>{errorMessage}</p><button className="button button-primary" onClick={handleRetry}>Coba lagi</button></div>}
+            <p className="eyebrow">SAPA DULU, KENALAN KEMUDIAN</p>
+            <h2>Mari berkenalan</h2>
+            <p className="join-intro">Ceritakan sedikit tentang asalmu, lalu bergabung dengan obrolan yang sedang berlangsung.</p>
+            {status === "loading" && <div className="form-state" role="status"><span className="spinner" /> Sebentar, kami siapkan ruangmu...</div>}
+            {status === "assigning" && <div className="form-state" role="status"><span className="spinner" /> Menyiapkan nama sapaanmu...</div>}
+            {status === "error" && <div className="form-state error-state" role="alert"><strong>Belum bisa bergabung.</strong><p>{errorMessage}</p><button className="button button-primary" onClick={handleRetry}>Coba lagi</button></div>}
             {status === "choose" && (ethnicGroups.length ? <form onSubmit={(event) => { event.preventDefault(); void handleSelectClan(); }} className="join-form">
-              <fieldset className="gender-field"><legend>Jenis kelamin</legend><div className="gender-options">
+              <fieldset className="gender-field"><legend>Kamu laki-laki atau perempuan?</legend><div className="gender-options">
                 <label className={selectedGender === "pria" ? "gender-choice selected" : "gender-choice"}><input type="radio" name="gender" value="pria" checked={selectedGender === "pria"} onChange={() => setSelectedGender("pria")} required />♂ <span>Laki-laki</span></label>
                 <label className={selectedGender === "wanita" ? "gender-choice selected" : "gender-choice"}><input type="radio" name="gender" value="wanita" checked={selectedGender === "wanita"} onChange={() => setSelectedGender("wanita")} required />♀ <span>Perempuan</span></label>
               </div></fieldset>
-              <label className="field-label" htmlFor="ethnic-group">Kelompok Batak (Puak)</label>
+              <label className="field-label" htmlFor="ethnic-group">Dari puak mana?</label>
               <select id="ethnic-group" value={selectedGroupId} onChange={(event) => { setSelectedGroupId(event.target.value); setSelectedClanId(""); }} required>{ethnicGroups.map((group) => <option value={group.id} key={group.id}>{group.name}</option>)}</select>
-              <label className="field-label" htmlFor="clan">Marga</label>
-              <select id="clan" value={selectedClanId} onChange={(event) => setSelectedClanId(event.target.value)} required><option value="">Pilih marga</option>{visibleClans.map((clan) => <option key={clan.id} value={clan.id}>{clan.name}</option>)}</select>
-              <button className="button button-primary join-submit" disabled={!selectedGender || !selectedClanId}>Masuk dan Mulai Percakapan <span aria-hidden="true">➜</span></button>
+              <label className="field-label" htmlFor="clan">Apa margamu?</label>
+              <select id="clan" value={selectedClanId} onChange={(event) => setSelectedClanId(event.target.value)} required><option value="">Pilih margamu</option>{visibleClans.map((clan) => <option key={clan.id} value={clan.id}>{clan.name}</option>)}</select>
+              <button className="button button-primary join-submit" disabled={!selectedGender || !selectedClanId}>Mari Bergabung <span aria-hidden="true">➜</span></button>
               {errorMessage && <p className="form-error" role="alert">{errorMessage}</p>}
-            </form> : <p className="form-state">Katalog belum dapat dimuat. Coba kembali nanti.</p>)}
-            {status === "ready" && identity && <div className="identity-card"><p><i className="online-dot" /> Identitas sementara aktif</p><strong>{identity.clanName}{identity.publicNumber}</strong><small>{identity.groupName} · {identity.gender === "pria" ? "Laki-laki" : "Perempuan"}</small><a className="button button-primary" href="#komunitas">Lihat anggota online <span aria-hidden="true">➜</span></a><small>Berlaku 24 jam sejak aktivitas terakhir.</small></div>}
+            </form> : <p className="form-state">Daftar puak dan marga belum terbuka. Coba lagi sebentar, ya.</p>)}
+            {status === "ready" && identity && <div className="identity-card"><p><i className="online-dot" /> Kamu sudah bergabung</p><strong>{identity.clanName}{identity.publicNumber}</strong><small>{identity.groupName} · {identity.gender === "pria" ? "Laki-laki" : "Perempuan"}</small><a className="button button-primary" href="#komunitas">Sapa anggota online <span aria-hidden="true">➜</span></a><small>Nama sapaan ini berlaku 24 jam setelah aktivitas terakhir.</small></div>}
           </section>
         </div>
       </section>
 
       <section className="community-section" id="komunitas" aria-labelledby="community-title">
-        <div className="community-topline"><p className="eyebrow">KOMUNITAS MARTAROMBO</p><h2 id="community-title">Ruang Percakapan Orang Batak</h2><p>Temukan anggota yang sedang online dan mulai percakapan setelah memilih identitas.</p></div>
+        <div className="community-topline"><p className="eyebrow">SAPAAN DARI SESAMA</p><h2 id="community-title">Ada kawan untuk diajak cerita</h2><p>Lihat siapa yang sedang online, lalu mulai dengan sapaan sederhana.</p></div>
         <div className="community-frame">
           <aside className="community-sidebar" aria-label="Jelajahi Martarombo">
             <Brand />
@@ -336,9 +328,9 @@ export default function AnonymousSession({ knowledge }: { knowledge: Knowledge[]
           </aside>
           <div className="community-workspace">
             {status === "ready" && identity && anonymousUserId ? <OnlineVisitors userId={anonymousUserId} member={{ kind: "human", gender: identity.gender, identity: identity.clanName + identity.publicNumber, groupId: identity.groupId, groupName: identity.groupName, clanId: identity.clanId, clanName: identity.clanName }} /> :
-              <div className="live-workspace"><LiveOnlinePreview /><section className="chat-pane preview-pane"><div className="chat-pane-header"><span className="preview-symbol" aria-hidden="true">✦</span><div><h3>Ruang percakapan</h3><p>Tempat cerita dimulai</p></div></div><div className="chat-preview-body"><span className="preview-label">CONTOH TAMPILAN · BUKAN PERCAKAPAN AKTIF</span><div className="preview-bubble">Horas! Di sini kamu bisa berbincang dengan anggota yang sedang online, membahas marga, atau bertukar cerita tentang budaya Batak.</div><p>Pesan sesungguhnya hanya terlihat oleh peserta percakapan selama sesi aktif.</p></div><div className="preview-input">Pilih puak dan marga di atas untuk mulai mengetik pesan <span>➜</span></div></section></div>}
+              <div className="live-workspace"><LiveOnlinePreview /><section className="chat-pane preview-pane"><div className="chat-pane-header"><span className="preview-symbol" aria-hidden="true">✦</span><div><h3>Ruang percakapan</h3><p>Obrolan dimulai dari sini</p></div></div><div className="chat-preview-body"><span className="preview-label">CONTOH TAMPILAN · BUKAN PERCAKAPAN AKTIF</span><div className="preview-bubble">Horas! Senang rasanya bertemu di sini. Mau bercerita tentang marga, kampung halaman, atau hal lain yang sedang kamu pikirkan?</div><p>Contoh ini hanya gambaran. Pesan pribadi hanya terlihat oleh orang-orang yang sedang berbincang.</p></div><div className="preview-input">Setelah bergabung, sapaanmu bisa dimulai di sini <span>➜</span></div></section></div>}
           </div>
-          <aside className="knowledge-rail"><div className="knowledge-art" aria-hidden="true"><span>◇</span></div><div className="knowledge-rail-inner"><p className="eyebrow">PENGETAHUAN BATAK</p><h2>Kenali Lebih Dalam Budaya Batak</h2><p>Pelajari marga, tarombo, partuturan, Dalihan Na Tolu, adat, dan pengetahuan Batak lainnya.</p>{knowledge.length ? <ul>{knowledge.slice(0, 3).map((entry) => <li key={entry.id}><Link href={"/pengetahuan/" + (entry.entry_key ?? entry.id)}>{entry.title || entry.topic} <span aria-hidden="true">↗</span></Link></li>)}</ul> : <p className="muted">Materi sedang dikembangkan.</p>}<Link className="button button-outline" href="/pengetahuan">Jelajahi Pengetahuan <span aria-hidden="true">→</span></Link></div><div className="rail-pattern" aria-hidden="true" /></aside>
+          <aside className="knowledge-rail"><div className="knowledge-art" aria-hidden="true"><span>◇</span></div><div className="knowledge-rail-inner"><p className="eyebrow">CERITA DAN WAWASAN</p><h2>Kenal Batak lewat cerita</h2><p>Baca yang sudah tercatat tentang marga, tarombo, partuturan, Dalihan Na Tolu, dan adat.</p>{knowledge.length ? <ul>{knowledge.slice(0, 3).map((entry) => <li key={entry.id}><Link href={"/pengetahuan/" + (entry.entry_key ?? entry.id)}>{entry.title || entry.topic} <span aria-hidden="true">↗</span></Link></li>)}</ul> : <p className="muted">Cerita dan bahan bacaan sedang disiapkan.</p>}<Link className="button button-outline" href="/pengetahuan">Baca Pengetahuan Batak <span aria-hidden="true">→</span></Link></div><div className="rail-pattern" aria-hidden="true" /></aside>
         </div>
       </section>
     </>
