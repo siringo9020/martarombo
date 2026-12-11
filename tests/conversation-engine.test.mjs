@@ -110,6 +110,9 @@ test("pertanyaan Situmorang dan lanjutan memakai KB", () => {
   assert.match(reply(next, "pria", [entry]), /Lontung/);
   assert.ok(retrievalTerms([user("Kamu tahu sejarah marga ini?")], "Situmorang").includes("situmorang"));
   assert.match(reply([user("Kamu tahu sejarah marga ini?")], "pria", [entry]), /Lontung/);
+  assert.equal(needsKnowledge([user("Apa asal-usul margaku?")]), true);
+  assert.ok(retrievalTerms([user("Apa asal-usul margaku?")], "Situmorang").includes("situmorang"));
+  assert.equal(needsKnowledge([user("Apa saja versi silsilahnya?")]), true);
 });
 
 test("versi tarombo yang berbeda tetap dipisahkan", () => {

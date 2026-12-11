@@ -30,13 +30,14 @@ function lastUserTurn(turns: Turn[]): string {
 export function retrievalTerms(turns: Turn[], clanName: string): string[] {
   const latest = lastUserTurn(turns);
   const previous = turns.filter((turn) => turn.role === "user").slice(-3, -1).map((turn) => turn.content).join(" ");
-  const followUp = /\b(ini|itu|tadi|mereka|dia|maksudnya|lalu|terus|cabangnya|anaknya|versinya|yang ke|yang pertama|yang kedua|yang ketiga|yang keempat|yang kelima|yang keenam|yang ketujuh|nomor)\b/i.test(latest) || words(latest).length === 0;
+  const followUp = /\b(ini|itu|tadi|mereka|dia|maksudnya|lalu|terus|cabangnya|anaknya|versinya|yang ke|yang pertama|yang kedua|yang ketiga|yang keempat|yang kelima|yang keenam|yang ketujuh|nomor|margaku|taromboku|silsilahku|leluhurku)\b/i.test(latest) || words(latest).length === 0;
   const focus = followUp ? `${latest} ${previous}` : latest;
   const selected = [...new Set(words(focus))];
   if (/\b(sipituama|sipitu ama|pitu ama)\b/i.test(focus)) selected.unshift("sipituama");
   if (/\b(dalihan|hula.hula|dongan|boru)\b/i.test(focus)) selected.unshift("dalihan");
   if (/\b(tarombo|silsilah|leluhur|keturunan|cabang)\b/i.test(focus) && !selected.includes("tarombo")) selected.push("tarombo");
-  if (followUp && !selected.includes(clanName.toLowerCase())) selected.push(clanName.toLowerCase());
+  const statedClan = turns.filter((turn) => turn.role === "user").map((turn) => turn.content.match(/\b(?:aku|saya)\s+(?:orang|marga|bermarga)\s+([\p{L}-]+)/iu)?.[1]).filter(Boolean).at(-1);
+  if (followUp && !selected.includes((statedClan ?? clanName).toLowerCase())) selected.unshift((statedClan ?? clanName).toLowerCase());
   return [...new Set(selected)].slice(0, 12);
 }
 
@@ -81,7 +82,7 @@ function conversationalContent(content: string): string {
     .replace(/^Sumber itu menyebut /i, "Di sana juga disebutkan ");
 }
 
-const culture = /\b(marga|tarombo|silsilah|leluhur|keturunan|puak|batak|dalihan|partuturan|adat|situmorang|sipitu\s?ama|lontung|siringo|sitohang|hula.hula)\b/i;
+const culture = /\b(marga|margaku|tarombo|taromboku|silsilah|silsilahku|silsilahnya|leluhur|leluhurku|keturunan|puak|batak|dalihan|partuturan|adat|situmorang|sipitu\s?ama|lontung|siringo|sitohang|hula.hula)\b/i;
 const question = /\b(apa|apakah|siapa|bagaimana|gimana|kenapa|mengapa|asal|sejarah|cerita|jelaskan|tahu|hubungan|versi|urutan|anak|cabang)\b|\?/i;
 
 type MessageIntent =

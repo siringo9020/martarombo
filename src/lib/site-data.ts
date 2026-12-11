@@ -26,7 +26,7 @@ export async function getSiteData() {
       db.from("ethnic_groups").select("id,code,name,description").eq("is_active", true).order("name"),
       db.from("clans").select("id,name,ethnic_group_id,description").eq("is_active", true).order("name").limit(1000),
       db.from("clan_aliases").select("id,clan_id,alias").eq("is_active", true).limit(2000),
-      db.rpc("list_public_kb", { p_limit: 500 }),
+      db.rpc("list_public_kb", { p_limit: 1000 }),
     ]);
     if (groups.error || clans.error || aliases.error || entries.error) throw new Error("Public content unavailable");
     return {
