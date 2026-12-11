@@ -266,8 +266,15 @@ export function composeReply(input: {
     return pick(persona === "pria" ? ["Adih, aku kurang tahu soal itu. Kau pernah dengar ceritanya?", "Wah, itu menarik. Aku belum yakin kisahnya bagaimana. Kau tahu sedikit?", "Aku belum pernah dengar soal itu. Memangnya bagaimana ceritanya?", "Kalau soal itu aku kurang paham bah. Ada cerita yang pernah kau dengar?"] : ["Hmm, aku belum yakin soal itu. Kamu pernah dengar kisahnya?", "Wah, aku jadi penasaran. Bisa ceritakan sedikit lagi?", "Aku belum tahu banyak soal itu. Menurutmu bagaimana?", "Adih, aku belum pernah mendengar ceritanya. Kamu tahu dari siapa?"]);
   }
   if (/\b(versi|berbeda|beda|perbedaan)\b/i.test(latest)) {
-    const versions = entries.filter((item) => item.variant_group_key === entry.variant_group_key && item.id !== entry.id);
-    if (entry.variant_group_key && versions.length) return `Ada beberapa tuturan soal itu. ${[entry, versions[0]].map((item) => conversationalContent(item.content)).join(" ")} Kamu pernah mendengar versi yang mana?`;
+    const groups = new Map<string, KnowledgeEntry[]>();
+    for (const item of entries) {
+      if (!item.variant_group_key) continue;
+      groups.set(item.variant_group_key, [...(groups.get(item.variant_group_key) ?? []), item]);
+    }
+    for (const group of groups.values()) {
+      const alternatives = group.filter((item, index) => group.findIndex((candidate) => candidate.version_label === item.version_label) === index);
+      if (alternatives.length >= 2) return `Ada beberapa tuturan soal itu. ${alternatives.slice(0, 2).map((item) => conversationalContent(item.content)).join(" ")} Kamu pernah mendengar versi yang mana?`;
+    }
   }
   const opening = persona === "pria"
     ? pick(["Ceritanya begini:", "Salah satu tuturan menyebut begini:", "Ada kisah yang menceritakan:"])

@@ -116,8 +116,9 @@ test("pertanyaan Situmorang dan lanjutan memakai KB", () => {
 });
 
 test("versi tarombo yang berbeda tetap dipisahkan", () => {
-  const other = { ...entry, id: "versi-kedua", content: "Versi lain menempatkan Tuan Situmorang pada urutan berbeda." };
-  const output = reply([user("Apa ada versi berbeda tentang Situmorang?")], "wanita", [entry, other]);
+  const other = { ...entry, id: "versi-kedua", version_label: "versi kedua", content: "Versi lain menempatkan Tuan Situmorang pada urutan berbeda." };
+  const profile = { ...entry, id: "profil", title: "Profil Situmorang", topic: "marga", variant_group_key: null, score: 100 };
+  const output = reply([user("Apa ada versi berbeda tentang Situmorang?")], "wanita", [profile, entry, other]);
   assert.match(output, /putra Si Raja Lontung/);
   assert.match(output, /urutan berbeda/);
 });
