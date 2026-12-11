@@ -1,4 +1,4 @@
-# Martarombo â€” Architecture
+# Martarombo — Architecture
 
 ## Scope
 

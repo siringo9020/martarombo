@@ -1,8 +1,8 @@
-# Martarombo â€” Roadmap
+# Martarombo — Roadmap
 
 This roadmap distinguishes completed foundation work from upcoming stages. It records only stages supported by the repository and product instructions; it does not imply dates or unapproved scope.
 
-## Foundation â€” implemented
+## Foundation — implemented
 
 - Supabase Anonymous Auth session initialization.
 - Foundational data schema for ethnic groups, clans, aliases, sources, verifications, and visitor identities.
@@ -10,28 +10,28 @@ This roadmap distinguishes completed foundation work from upcoming stages. It re
 - Marga selection UI backed by active `clans` rows.
 - Random three-digit identity display and client activity-based identity refresh attempts.
 
-## Stage 1 â€” Six-puak catalog and group/marga selection â€” implemented as an initial directory-backed catalog
+## Stage 1 — Six-puak catalog and group/marga selection — implemented as an initial directory-backed catalog
 
 - Seed directory-listed marga memberships for Toba, Karo, Simalungun, Pakpak, Angkola, and Mandailing using additive migrations.
 - Keep source references and catalog claims in `clan_sources` and `clan_verifications`; record spelling variants separately in `clan_aliases`.
 - The selection UI now asks for a Batak group before showing its active marga list.
 - Broader community and academic review can expand and refine this initial catalog; directory membership does not establish genealogy.
 
-## Stage 2 â€” Anonymous visitor online presence â€” implemented
+## Stage 2 — Anonymous visitor online presence — implemented
 
 - Anonymous visitors publish temporary identity metadata using a private Supabase Realtime Presence channel.
 - The online list groups visitors by Batak group and marga, prioritizes the current visitor's marga, and reacts to Presence sync, join, and leave events.
 - Realtime authorization is scoped to anonymous sessions and the online topic; no online-status table is used.
 - Human Presence is supplemented by projected virtual members described in Stage 7.
 
-## Stage 3 â€” Gender on temporary visitor identity â€” implemented and applied to Production
+## Stage 3 — Gender on temporary visitor identity — implemented and applied to Production
 
 - Require Pria or Wanita during identity formation.
 - Store gender on `visitor_profiles` through the secured identity RPC; keep it on reload and activity refresh.
 - Publish gender in temporary Presence state and show a gender icon for online identities.
 - Existing active profiles without gender retain their number and are prompted to choose before joining Presence.
 
-## Stage 4 â€” Unified communication V1 â€” implemented; local browser media tested
+## Stage 4 — Unified communication V1 — implemented; local browser media tested
 
 - Private one-to-one text chat uses direction-scoped Supabase Realtime Broadcast. Inviting the other visitor opens their panel, and the initiator waits for the receiver's subscription before enabling send. Message state stays in browser memory and is discarded when the session panel closes.
 - Online entries provide chat and audio/video call actions.
@@ -42,7 +42,7 @@ This roadmap distinguishes completed foundation work from upcoming stages. It re
 - Audio and video calls now connect in two isolated local Chrome sessions over STUN. Both PeerConnections and ICE reached `connected`; each browser received live remote audio and video tracks, and media elements reached playback state. The prior failure was caused by per-signal channel creation during concurrent ICE exchange. One stable outgoing signaling channel per online peer resolved it.
 - The authenticated TURN credentials endpoint still returns 503 because `TURN_URLS` and `TURN_SHARED_SECRET` are not configured in the tested environment. Configure a coturn-compatible relay, then verify TURN candidate selection, real devices, and calls across separate networks.
 
-## Stage 5 â€” Flexible Tarombo Knowledge Base foundation â€” implemented in Production
+## Stage 5 — Flexible Tarombo Knowledge Base foundation — implemented in Production
 
 - The additive migration `20261217100000_flexible_tarombo_knowledge.sql` replaced the strict claim shape with `kb_entries` and `kb_entry_sources`. Entries can describe general or genealogical topics, with optional puak, person/marga subject, source, locator, provenance, and version grouping. Existing catalog rows and foreign keys remain in place.
 - The source-review gates were removed. Status and certainty remain editorial metadata, never a prerequisite for storing or using an entry. RLS and the explicit curator UID allowlist remain; the admin form now supports source-optional entries and people.
