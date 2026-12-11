@@ -333,13 +333,18 @@ export default function DirectConversation({
     setAiBusy(true);
     const started = Date.now();
     try {
+      const history = messagesRef.current;
+      const remembered = history.slice(0, -22).filter((message) =>
+        message.senderId === userId && (/\b(?:aku|saya|keluargaku|keluarga saya)\b.{0,50}\b(?:marga|orang|bermarga|asal|dari|tinggal di)\b/i.test(message.text)
+          || /^(Samosir|Jakarta|Medan|Toba|Balige|Tarutung|Bandung|Surabaya|Pematangsiantar)[!. ]*$/i.test(message.text))
+      ).slice(0, 2);
       const response = await fetch("/api/ai/reply", {
         method: "POST",
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({
           persona: peer.gender,
           initiate: isOpening,
-          turns: messagesRef.current.slice(-24).map((message) => ({
+          turns: [...remembered, ...history.slice(-22)].map((message) => ({
             role: message.senderId === userId ? "user" : "assistant",
             content: message.text,
           })),

@@ -1,6 +1,6 @@
 import { NextResponse } from "next/server";
 import { createClient } from "@/lib/supabase/server";
-import { composeReply, retrievalTerms, type KnowledgeEntry } from "@/lib/ai/conversation-engine";
+import { composeReply, needsKnowledge, retrievalTerms, type KnowledgeEntry } from "@/lib/ai/conversation-engine";
 
 type Turn = { role: "user" | "assistant"; content: string };
 type Payload = { persona: "pria" | "wanita"; turns: Turn[]; initiate: boolean };
@@ -88,7 +88,7 @@ export async function POST(request: Request) {
   if (!reserveUsage(userId)) return NextResponse.json({ error: "Tunggu sebentar sebelum mengirim lagi." }, { status: 429, headers });
 
   try {
-    const terms = retrievalTerms(payload.turns, clan.name);
+    const terms = needsKnowledge(payload.turns) ? retrievalTerms(payload.turns, clan.name) : [];
     const { data, error } = terms.length
       ? await supabase.rpc("search_kb_for_visitor", { p_terms: terms, p_limit: 12 })
       : { data: [], error: null };

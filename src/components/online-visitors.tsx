@@ -36,7 +36,26 @@ export default function OnlineVisitors({ userId, member }: Props) {
   const activeRef = useRef<ActiveConversation | null>(null);
   const signalHandler = useRef<((signal: CallSignal) => void) | null>(null);
   const sendersRef = useRef(new Map<string, SenderChannel>());
-  const [aiHistory, setAiHistory] = useState<Record<string, ChatMessage[]>>({});
+  const aiHistoryKey = `martarombo:ai-history:${userId}`;
+  const [aiHistory, setAiHistory] = useState<Record<string, ChatMessage[]>>(() => {
+    try {
+      if (typeof window === "undefined") return {};
+      const saved = window.sessionStorage.getItem(aiHistoryKey);
+      if (saved) {
+        const parsed: unknown = JSON.parse(saved);
+        if (parsed && typeof parsed === "object" && !Array.isArray(parsed)) {
+          const restored: Record<string, ChatMessage[]> = {};
+          for (const [peerId, messages] of Object.entries(parsed)) {
+            if (Array.isArray(messages)) restored[peerId] = messages.filter((message): message is ChatMessage =>
+              !!message && typeof message === "object" && typeof message.text === "string" && typeof message.senderId === "string" && typeof message.id === "string"
+            ).slice(-200);
+          }
+          return restored;
+        }
+      }
+    } catch { /* Browser storage may be unavailable. */ }
+    return {};
+  });
   const [groupFilter, setGroupFilter] = useState("all");
   const [memberSearch, setMemberSearch] = useState("");
   const lastActivity = useRef(0);
@@ -195,8 +214,13 @@ export default function OnlineVisitors({ userId, member }: Props) {
   }, [activeConversation]);
 
   const rememberAiHistory = useCallback((peerId: string, history: ChatMessage[]) => {
-    setAiHistory((current) => current[peerId] === history ? current : { ...current, [peerId]: history });
-  }, []);
+    setAiHistory((current) => {
+      if (current[peerId] === history) return current;
+      const next = { ...current, [peerId]: history };
+      try { window.sessionStorage.setItem(aiHistoryKey, JSON.stringify(next)); } catch { /* Keep the in-memory conversation. */ }
+      return next;
+    });
+  }, [aiHistoryKey]);
 
   useEffect(() => {
     lastActivity.current = Date.now();
