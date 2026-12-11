@@ -7,6 +7,7 @@ export const metadata: Metadata = {
   metadataBase: new URL(siteUrl()),
   title: { default: "Martarombo Online", template: "%s | Martarombo" },
   description: "Tempat sesama orang Batak saling menyapa, berbagi cerita marga dan tarombo, serta mengenal adat bersama.",
+  verification: { google: "KQ6J7XdTdp8XHNIMfj2cui7O9021XBpifFmI7_GJYOQ" },
 };
 
 export default function RootLayout({ children }: LayoutProps<"/">) {
