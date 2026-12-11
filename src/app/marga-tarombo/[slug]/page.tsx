@@ -13,8 +13,7 @@ export async function generateMetadata({ params }: Props): Promise<Metadata> {
   const clan = data.marga.find((item) => margaSlug(item, data.marga, data.puak) === slug);
   if (!clan) return { robots: { index: false } };
   const group = data.puak.find((item) => item.id === clan.ethnic_group_id);
-  const hasKnowledge = data.knowledge.some((item) => item.subject_clan_id === clan.id);
-  return pageMetadata(`${clan.name}: Marga ${group?.name || "Batak"}`, `Kenali nama marga ${clan.name} di ${group?.name || "Batak"} dan baca cerita yang tersedia di Martarombo.`, `/marga-tarombo/${slug}`, !hasKnowledge);
+  return pageMetadata(`${clan.name}: Marga ${group?.name || "Batak"}`, `Kenali nama marga ${clan.name} di ${group?.name || "Batak"} dan baca cerita yang tersedia di Martarombo.`, `/marga-tarombo/${slug}`);
 }
 export default async function MargaDetail({ params }: Props) {
   const slug = (await params).slug;

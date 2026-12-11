@@ -11,11 +11,40 @@ export type Knowledge = {
   notes: string | null; updated_at: string;
 };
 
+const OFFICIAL_SITE_URL = "https://www.martarombo.online";
+const PAGE_SIZE = 500;
+
 function publicDb() {
   const url = process.env.NEXT_PUBLIC_SUPABASE_URL;
   const key = process.env.NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY;
   if (!url || !key) return null;
   return createClient(url, key, { auth: { persistSession: false, autoRefreshToken: false } });
+}
+
+async function activeClans(db: NonNullable<ReturnType<typeof publicDb>>): Promise<Marga[]> {
+  const all: Marga[] = [];
+  for (let offset = 0; ; offset += PAGE_SIZE) {
+    const { data, error } = await db.from("clans")
+      .select("id,name,ethnic_group_id,description").eq("is_active", true)
+      .order("id").range(offset, offset + PAGE_SIZE - 1);
+    if (error) throw error;
+    const page = (data ?? []) as Marga[];
+    all.push(...page);
+    if (page.length < PAGE_SIZE) return all;
+  }
+}
+
+async function publicKnowledge(db: NonNullable<ReturnType<typeof publicDb>>): Promise<Knowledge[]> {
+  const all: Knowledge[] = [];
+  let after: string | null = null;
+  for (;;) {
+    const { data, error } = await db.rpc("list_public_kb_page", { p_after: after, p_limit: PAGE_SIZE });
+    if (error) throw error;
+    const page = (data ?? []) as Knowledge[];
+    all.push(...page);
+    if (page.length < PAGE_SIZE) return all.sort((a, b) => b.updated_at.localeCompare(a.updated_at) || a.id.localeCompare(b.id));
+    after = page.at(-1)!.id;
+  }
 }
 
 export async function getSiteData() {
@@ -24,20 +53,34 @@ export async function getSiteData() {
   try {
     const [groups, clans, aliases, entries] = await Promise.all([
       db.from("ethnic_groups").select("id,code,name,description").eq("is_active", true).order("name"),
-      db.from("clans").select("id,name,ethnic_group_id,description").eq("is_active", true).order("name").limit(1000),
+      activeClans(db),
       db.from("clan_aliases").select("id,clan_id,alias").eq("is_active", true).limit(2000),
-      db.rpc("list_public_kb", { p_limit: 1000 }),
+      publicKnowledge(db),
     ]);
-    if (groups.error || clans.error || aliases.error || entries.error) throw new Error("Public content unavailable");
+    if (groups.error || aliases.error) throw new Error("Public content unavailable");
     return {
       puak: (groups.data ?? []) as Puak[],
-      marga: (clans.data ?? []) as Marga[],
+      marga: clans.sort((a, b) => a.name.localeCompare(b.name)),
       aliases: (aliases.data ?? []) as MargaAlias[],
-      knowledge: (entries.data ?? []) as Knowledge[],
+      knowledge: entries,
     };
   } catch {
     return { puak: [] as Puak[], marga: [] as Marga[], aliases: [] as MargaAlias[], knowledge: [] as Knowledge[] };
   }
+}
+
+export async function getSitemapData() {
+  const db = publicDb();
+  if (!db) return { puak: [] as Puak[], marga: [] as Marga[], knowledge: [] as Knowledge[] };
+  const [groups, clans, entries] = await Promise.allSettled([
+    db.from("ethnic_groups").select("id,code,name,description").eq("is_active", true).order("name"),
+    activeClans(db),
+    publicKnowledge(db),
+  ]);
+  const puak = groups.status === "fulfilled" && !groups.value.error ? (groups.value.data ?? []) as Puak[] : [];
+  const marga = clans.status === "fulfilled" && puak.length ? clans.value : [];
+  const knowledge = entries.status === "fulfilled" ? entries.value : [];
+  return { puak, marga, knowledge };
 }
 
 export function slugify(text: string) {
@@ -54,7 +97,5 @@ export function margaSlug(clan: Marga, all: Marga[], puak: Puak[]) {
 }
 
 export function siteUrl() {
-  const configured = process.env.NEXT_PUBLIC_SITE_URL;
-  const platform = process.env.VERCEL_PROJECT_PRODUCTION_URL || process.env.VERCEL_URL;
-  return (configured || (platform ? `https://${platform}` : "http://localhost:3000")).replace(/\/$/, "");
+  return OFFICIAL_SITE_URL;
 }

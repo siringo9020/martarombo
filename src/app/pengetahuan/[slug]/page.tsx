@@ -13,7 +13,7 @@ export async function generateMetadata({ params }: Props): Promise<Metadata> {
   const { knowledge } = await getSiteData();
   const entry = knowledge.find((item) => knowledgeSlug(item) === slug);
   if (!entry) return { robots: { index: false } };
-  return pageMetadata(`${entry.title || "Pengetahuan Batak"} – Martarombo`, entry.content.slice(0, 155), `/pengetahuan/${slug}`, entry.content.length < 150);
+  return pageMetadata(`${entry.title || "Pengetahuan Batak"} – Martarombo`, entry.content.slice(0, 155), `/pengetahuan/${slug}`);
 }
 export default async function KnowledgeDetail({ params }: Props) {
   const slug = (await params).slug;
