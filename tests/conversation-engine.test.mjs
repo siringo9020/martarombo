@@ -1,6 +1,6 @@
 import test from "node:test";
 import assert from "node:assert/strict";
-import { composeReply, needsKnowledge, retrievalTerms } from "../src/lib/ai/conversation-engine.ts";
+import { composeReply, needsKnowledge, retrievalTerms, understandMessage } from "../src/lib/ai/conversation-engine.ts";
 
 const user = (content) => ({ role: "user", content });
 const assistant = (content) => ({ role: "assistant", content });
@@ -11,6 +11,74 @@ const entry = {
   source_title: "Catatan tarombo", source_url: null, notes: null, score: 24,
 };
 const reply = (turns, persona = "pria", entries = []) => composeReply({ turns, persona, initiate: false, clanName: "Situmorang", entries });
+function exchange(messages, message, persona = "pria", entries = []) {
+  const turns = [...messages, user(message)];
+  const answer = reply(turns, persona, entries);
+  return { turns: [...turns, assistant(answer)], answer, intent: understandMessage(turns).intent };
+}
+
+test("percakapan aktual: ajakan martarombo, klarifikasi, lalu pertanyaan lokasi AI", () => {
+  let chat = exchange([], "Halo");
+  assert.equal(chat.intent, "greeting");
+  chat = exchange(chat.turns, "Martarombo kita?");
+  assert.equal(chat.intent, "tarombo_invite");
+  assert.match(chat.answer, /silsilah|marga/i);
+  assert.equal(needsKnowledge(chat.turns.slice(0, -1)), false);
+  chat = exchange(chat.turns, "Martarombo, saling mengenal silsila");
+  assert.equal(chat.intent, "tarombo_clarify");
+  assert.match(chat.answer, /saling mengenal silsilah/i);
+  chat = exchange(chat.turns, "Kau tinggal dimana?");
+  assert.equal(chat.intent, "ai_place");
+  assert.match(chat.answer, /tidak (punya tempat tinggal|tinggal di suatu tempat)/i);
+  assert.doesNotMatch(chat.answer, /aku tinggal di|oh begitu|aku mendengarkan/i);
+});
+
+test("jawaban singkat mengikuti pertanyaan sebelumnya dan asal keluarga", () => {
+  let chat = exchange([], "Halo");
+  chat = exchange(chat.turns, "Baik");
+  assert.match(chat.answer, /Syukurlah/);
+  chat = exchange(chat.turns, "Aku orang Situmorang");
+  assert.equal(chat.intent, "personal_clan");
+  assert.match(chat.answer, /daerah mana/);
+  chat = exchange(chat.turns, "Samosir");
+  assert.equal(chat.intent, "personal_place");
+  assert.match(chat.answer, /Samosir/);
+  chat = exchange(chat.turns, "Sudah lama tidak pulang");
+  assert.equal(chat.intent, "return_home");
+  assert.match(chat.answer, /rindu|pulang kampung/i);
+});
+
+test("pernyataan pribadi, pertanyaan AI, dan perpindahan topik dibedakan", () => {
+  let chat = exchange([], "Aku baru pindah ke Jakarta");
+  assert.equal(chat.intent, "personal_place");
+  assert.match(chat.answer, /Jakarta/);
+  chat = exchange(chat.turns, "Aku sedang sedih");
+  assert.equal(chat.intent, "feeling");
+  assert.match(chat.answer, /sedih|mendengarkan|ringan/i);
+  chat = exchange(chat.turns, "Kau punya keluarga?");
+  assert.equal(chat.intent, "ai_life");
+  assert.match(chat.answer, /AI virtual|tidak punya keluarga/i);
+  chat = exchange(chat.turns, "Bagaimana tarombo Situmorang?", "pria", [entry]);
+  assert.equal(chat.intent, "knowledge");
+  assert.match(chat.answer, /Lontung/);
+  chat = exchange(chat.turns, "Kau tinggal di mana?");
+  assert.equal(chat.intent, "ai_place");
+  assert.doesNotMatch(chat.answer, /Lontung/);
+});
+
+test("pertanyaan umum tidak dijawab sebagai cerita dan KB kosong tetap alami", () => {
+  const unknown = exchange([], "Kamu tahu sejarah marga Tarigan?", "pria", []);
+  assert.equal(unknown.intent, "knowledge");
+  assert.match(unknown.answer, /belum|kurang tahu/i);
+  assert.doesNotMatch(unknown.answer, /data|database|knowledge base/i);
+  const general = exchange([], "Kau tahu tentang planet Mars?");
+  assert.equal(general.intent, "question");
+  assert.match(general.answer, /mars|planet/i);
+  assert.doesNotMatch(general.answer, /^Oh begitu\. Aku mendengarkan\./);
+  assert.equal(understandMessage([user("Kau tahu siapa Raja Lontung dalam tarombo?")]).intent, "knowledge");
+  assert.equal(understandMessage([user("Kau tahu tentang keluarga Situmorang?")]).intent, "knowledge");
+  assert.equal(understandMessage([user("Kau dari mana?")]).intent, "ai_place");
+});
 
 test("sapaan dan apa kabar dijawab singkat dan hangat", () => {
   assert.match(reply([user("Horas")]), /Horas|Hai/);

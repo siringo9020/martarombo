@@ -83,7 +83,69 @@ function conversationalContent(content: string): string {
 
 const culture = /\b(marga|tarombo|silsilah|leluhur|keturunan|puak|batak|dalihan|partuturan|adat|situmorang|sipitu\s?ama|lontung|siringo|sitohang|hula.hula)\b/i;
 const question = /\b(apa|apakah|siapa|bagaimana|gimana|kenapa|mengapa|asal|sejarah|cerita|jelaskan|tahu|hubungan|versi|urutan|anak|cabang)\b|\?/i;
-const followUp = /^(dan |kalau |terus |lalu |nah |oh |jadi |tapi |yang |bagaimana |gimana |apa )?.*\b(itu|tadi|mereka|dia|maksudnya|cabangnya|anaknya|versinya|urutannya|yang pertama|yang kedua|yang ketiga|nomor [1-7])\b/i;
+
+type MessageIntent =
+  | "greeting" | "wellbeing" | "identity" | "ai_place" | "ai_life"
+  | "tarombo_invite" | "tarombo_clarify" | "personal_clan" | "personal_place"
+  | "return_home" | "feeling" | "thanks" | "knowledge" | "question"
+  | "story" | "clarify";
+
+type Understanding = { intent: MessageIntent; text: string; place?: string; clan?: string; topic?: string };
+
+function normalize(text: string): string {
+  return text.normalize("NFKC").trim()
+    .replace(/\bsilsila\b/gi, "silsilah")
+    .replace(/\bdimana\b/gi, "di mana")
+    .replace(/\bgmn\b/gi, "gimana")
+    .replace(/\byg\b/gi, "yang")
+    .replace(/\bdr\b/gi, "dari")
+    .replace(/\btaromboh\b/gi, "tarombo");
+}
+
+function recentTopic(turns: Turn[]): "tarombo" | "personal" | null {
+  const recent = turns.slice(0, -1).slice(-6);
+  for (const turn of [...recent].reverse()) {
+    if (turn.role !== "user") continue;
+    const text = normalize(turn.content);
+    if (/\b(martarombo|tarombo|silsilah|marga|dalihan|puak|situmorang)\b/i.test(text)) return "tarombo";
+    if (/\b(tinggal|pindah|pulang|kerja|kuliah|sedih|kabar)\b/i.test(text)) return "personal";
+  }
+  return null;
+}
+
+function lastAssistantTurn(turns: Turn[]): string {
+  return [...turns].reverse().find((turn) => turn.role === "assistant")?.content ?? "";
+}
+
+export function understandMessage(turns: Turn[]): Understanding {
+  const text = normalize(lastUserTurn(turns));
+  const lower = text.toLowerCase();
+  const lastAssistant = normalize(lastAssistantTurn(turns));
+  const prior = previousUserTurns(turns).slice(-3).join(" ");
+  if (/^(horas|halo|hai|hei|pagi|siang|malam|selamat pagi)[! .]*$/i.test(text)) return { intent: "greeting", text };
+  if (/\b(apa kabar|gimana kabar|bagaimana kabar|kabarmu)\b/i.test(text)) return { intent: "wellbeing", text };
+  if (/\b(?:kamu|kau|anda|dirimu)\s+(?:itu\s+)?(?:ai|bot|manusia|siapa)\b|\bsiapa\s+(?:sebenarnya\s+)?(?:kamu|kau|dirimu)\b|\b(?:ai|bot|manusia)\s+(?:atau\s+)?(?:kamu|kau|dirimu)\b/i.test(text)) return { intent: "identity", text };
+  if (/\b(kamu|kau|anda|dirimu)\b.{0,25}\b(tinggal|rumah|berada)\b.{0,15}\b(di mana|mana)|\b(kamu|kau|dirimu)\s+(?:asal|dari)\s+mana\b|\b(di mana|mana)\b.{0,20}\b(kamu|kau|dirimu)\b.{0,10}\b(tinggal|rumah|berada)/i.test(text)) return { intent: "ai_place", text };
+  if (/\b(kamu|kau|anda|dirimu)\b.{0,25}\b(punya keluarga|memiliki keluarga|keluargamu|keluarga sendiri|ayahmu|ibumu|orang tuamu|anakmu|pengalamanmu|lahir|pekerjaanmu|kerja apa|bekerja di mana|pernah\s+(?:makan|tidur|pergi|ke))\b/i.test(text)) return { intent: "ai_life", text };
+  if (/\b(apa itu|apa maksud|artinya)\b.{0,20}\bmartarombo\b/i.test(text)) return { intent: "tarombo_clarify", text };
+  if (/\b(martarombo|silsilah|tarombo)\b/i.test(text) && /\b(saling|maksud|artinya|mengenal|kenal)\b/i.test(text) && /\b(martarombo|tarombo|silsilah)\b/i.test(prior)) return { intent: "tarombo_clarify", text };
+  if (/\bmartarombo\b/i.test(text) && /\b(kita|yuk|ayo|saling)\b|\?/i.test(text)) return { intent: "tarombo_invite", text };
+  if (/\b(terima kasih|makasih|thanks|trims)\b/i.test(text) && text.length < 80) return { intent: "thanks", text };
+  const clan = text.match(/\b(?:aku|saya|keluargaku|keluarga saya)\s+(?:orang|bermarga|marga)\s+([\p{L}-]+)/iu)?.[1];
+  if (clan && !/\?/.test(text)) return { intent: "personal_clan", text, clan };
+  const statedPlace = text.match(/\b(?:aku|saya|kami|keluargaku|keluarga saya)\b.{0,35}\b(?:di|dari|asal|tinggal di|pindah ke)\s+([\p{Lu}][\p{L}-]+(?:\s+[\p{Lu}][\p{L}-]+){0,2})/iu)?.[1];
+  const shortPlace = (/\b(daerah mana|asal mana|dari mana|tinggal di mana)\b/i.test(lastAssistant) || /\b(?:aku|saya)\s+(?:orang|marga|bermarga)\s+[\p{L}-]+/iu.test(prior)) && /^([\p{Lu}][\p{L}-]+(?:\s+[\p{Lu}][\p{L}-]+){0,2})[!. ]*$/u.test(text)
+    ? text.replace(/[!. ]+$/, "") : undefined;
+  if ((statedPlace || shortPlace) && !/\?/.test(text)) return { intent: "personal_place", text, place: statedPlace ?? shortPlace };
+  if (/\b(pulang|kampung|rindu|kangen)\b/i.test(text) && (/\b(pulang kampung|kampung)\b/i.test(lastAssistant) || /\b(sudah lama|lama tidak|belum)\b/i.test(text))) return { intent: "return_home", text };
+  if (/\b(capek|lelah|sedih|kesal|senang|bahagia|kangen|cemas|khawatir)\b/i.test(text) && !culture.test(text)) return { intent: "feeling", text };
+  if (/\b(mencari|menelusuri|ingin tahu)\b.{0,35}\b(tarombo|silsilah|keluarga)\b/i.test(text) && !/\?/.test(text)) return { intent: "tarombo_invite", text };
+  if (culture.test(text) && (question.test(text) || /\b(terangkan|jelasin|jelaskeun|sebutkan|gimana|ceritain)\b/i.test(text))) return { intent: "knowledge", text, topic: "tarombo" };
+  if (recentTopic(turns) === "tarombo" && /\b(itu|tadi|anaknya|cabangnya|versinya|urutannya|lanjut|terus|lalu)\b/i.test(text) && (question.test(text) || /\?/.test(text))) return { intent: "knowledge", text, topic: "tarombo" };
+  if (/\?|\b(apa|apakah|siapa|bagaimana|gimana|kenapa|mengapa|kapan|berapa|di mana|mana)\b/i.test(text)) return { intent: "question", text };
+  if (/\b(aku|saya|kami)\b/i.test(text) || /\b(kerja|kuliah|sekolah|pindah|jalan|liburan)\b/i.test(text)) return { intent: "story", text };
+  return { intent: "clarify", text, topic: lower.includes("martarombo") ? "tarombo" : undefined };
+}
 
 function previousUserTurns(turns: Turn[]): string[] {
   return turns.filter((turn) => turn.role === "user").slice(0, -1).map((turn) => turn.content);
@@ -96,13 +158,7 @@ function personalContext(turns: Turn[], clanName: string) {
 }
 
 export function needsKnowledge(turns: Turn[]): boolean {
-  const latest = lastUserTurn(turns).trim();
-  if (!latest) return false;
-  if (/^(aku|saya|keluargaku|keluarga saya)\b/i.test(latest) && !question.test(latest)) return false;
-  if (culture.test(latest) && question.test(latest)) return true;
-  if (culture.test(latest) && /^(tentang|soal)\b/i.test(latest)) return true;
-  const previous = previousUserTurns(turns);
-  return followUp.test(latest) && culture.test(previous.slice(-3).join(" "));
+  return understandMessage(turns).intent === "knowledge";
 }
 
 export function composeReply(input: {
@@ -121,6 +177,7 @@ export function composeReply(input: {
     return choices.map((_, index) => choices[(start + index) % choices.length]).find((choice) => !priorReplies.includes(choice)) ?? choices[start];
   };
   const context = personalContext(turns, clanName);
+  const understanding = understandMessage(turns);
   if (initiate) {
     const earlier = turns.filter((turn) => turn.role === "user").at(-1)?.content;
     if (earlier) return persona === "pria"
@@ -130,6 +187,43 @@ export function composeReply(input: {
       ? `Horas, ${clanName}. Apa kabar? Ada cerita yang ingin kamu bagi?`
       : `Horas! Senang bisa berkenalan. Hari ini kamu ingin ngobrol soal apa?`;
   }
+  if (understanding.intent === "identity") return "Aku teman ngobrol virtual di Martarombo. Aku bisa membantu membahas tarombo dan mendengarkan ceritamu.";
+  if (understanding.intent === "ai_place") return persona === "pria"
+    ? "Aku tidak punya tempat tinggal seperti manusia, bah. Aku hadir di Martarombo untuk menemanimu berbincang."
+    : "Aku tidak tinggal di suatu tempat seperti manusia. Aku hadir di Martarombo dan senang menemanimu ngobrol.";
+  if (understanding.intent === "ai_life") return "Aku AI virtual di Martarombo, jadi tidak punya keluarga atau pengalaman hidup seperti manusia. Tapi kalau kau ingin cerita tentang pengalamanmu, aku mendengarkan.";
+  if (understanding.intent === "tarombo_invite") return /\b(mencari|menelusuri|ingin tahu)\b/i.test(understanding.text)
+    ? `Wah, menarik. Kita bisa mulai dari margamu${context.clan !== clanName ? `, ${context.clan}` : ""} dan asal keluarga. Bagian mana yang sedang kau cari?`
+    : "Horas, martarombo kita! Mau saling mengenal silsilah keluarga? Margamu apa?";
+  if (understanding.intent === "tarombo_clarify") return "Iya, martarombo itu saling mengenal silsilah dan hubungan keluarga. Kalau mau, kita mulai dari margamu dan asal keluargamu, bah.";
+  if (understanding.intent === "personal_clan") return `Horas, ${understanding.clan}! Dari daerah mana keluargamu?`;
+  if (understanding.intent === "personal_place" && understanding.place) {
+    const place = understanding.place;
+    const fromFamily = /\b(daerah mana|asal mana|dari mana)\b/i.test(lastAssistantTurn(turns)) || /\b(keluargaku|keluarga saya)\b/i.test(understanding.text)
+      || (understanding.text.trim().replace(/[!.]$/, "") === place && previousUserTurns(turns).some((turn) => /\b(?:aku|saya)\s+(?:orang|marga|bermarga)\s+[\p{L}-]+/iu.test(turn)));
+    return fromFamily
+      ? pick(persona === "pria" ? [`Oh, ${place} rupanya. Masih sering pulang kampung?`, `Keluargamu dari ${place}, ya. Ada cerita keluarga dari sana?`] : [`Wah, ${place}. Masih sering pulang kampung, bah?`, `Oh, keluargamu dari ${place}. Ada kisah yang ingin kamu ceritakan?`])
+      : pick(persona === "pria" ? [`Oh, sekarang di ${place} rupanya. Sudah lama di sana?`, `${place}, ya. Bagaimana rasanya tinggal di sana?`] : [`Wah, sekarang di ${place}, ya. Betah di sana?`, `Oh, ${place}. Semoga nyaman tinggal di sana.`]);
+  }
+  if (understanding.intent === "return_home") return pick([
+    "Pasti ada rasa rindu juga, ya. Sudah lama sekali tidak pulang?",
+    "Adih, sudah lama tak pulang kampung rupanya. Apa yang paling kau rindukan?",
+  ]);
+  if (understanding.intent === "question") {
+    const topic = words(understanding.text).filter((word) => !["kau", "dimana", "mana", "menurutmu", "kira", "tadi"].includes(word)).slice(0, 3).join(" ");
+    return topic
+      ? pick([`Kalau soal ${topic}, aku belum yakin jawabannya. Bagian mana yang ingin kau tahu?`, `Hmm, soal ${topic} aku belum cukup tahu. Kau pernah dengar sesuatu tentang itu?`])
+      : "Hmm, maksudmu bagian yang mana, bah? Ceritakan sedikit supaya aku bisa mengikuti.";
+  }
+  if (understanding.intent === "clarify" && /\b(apa kabar|kabarmu)\b/i.test(lastAssistantTurn(turns))) {
+    if (/\b(baik|sehat|lumayan|oke|ok)\b/i.test(understanding.text)) return "Syukurlah. Ada yang ingin kau ceritakan hari ini?";
+    if (/\b(kurang|buruk|tidak baik|gak baik|nggak baik)\b/i.test(understanding.text)) return "Adih, semoga segera lebih ringan. Kalau mau cerita, aku mendengarkan.";
+  }
+  if (understanding.intent === "clarify" && recentTopic(turns) === "tarombo") return "Kalau soal tarombo, mau mulai dari marga atau asal keluargamu?";
+  if (understanding.intent === "story" && /\b(pindah|kerja|kuliah|sekolah|liburan)\b/i.test(understanding.text)) return pick([
+    "Oh begitu, ada perubahan baru rupanya. Bagaimana rasanya buatmu?",
+    "Wah, ceritakan sedikit lagi. Bagian mana yang paling berkesan?",
+  ]);
   if (/\b(kamu|dirimu|anda)\b.*\b(ai|bot|manusia)\b|\b(ai|bot|manusia)\b.*\b(kamu|dirimu)\b/i.test(latest)) {
     return "Aku anggota virtual di Martarombo, bukan orang sungguhan. Tapi aku bisa menemani ngobrol dari pengetahuan yang tersedia di sini. Kamu tadi ingin membahas apa?";
   }
@@ -137,7 +231,7 @@ export function composeReply(input: {
     return pick(persona === "pria" ? ["Horas! Apa kabar?", "Horas bah! Lagi ingin ngobrol soal apa?", "Hai! Senang bertemu di sini."] : ["Horas! Apa kabarmu hari ini?", "Hai! Senang kamu menyapa.", "Horas, semoga harimu menyenangkan. Lagi apa?"]);
   }
   if (/\b(apa kabar|gimana kabar|bagaimana kabar|kabarmu|sehat kah|sehat\?)\b/i.test(latest)) {
-    return pick(persona === "pria" ? ["Baik bah, sehat! Kau sendiri bagaimana?", "Baik, terima kasih sudah bertanya. Hari ini kau bagaimana?", "Sehat dan siap ngobrol. Kau apa kabar?"] : ["Baik, makasih sudah menanyakan. Kamu sendiri bagaimana?", "Baik kok! Senang bisa ngobrol denganmu.", "Baik, bah. Semoga harimu juga menyenangkan."]);
+    return pick(persona === "pria" ? ["Baik bah, siap ngobrol! Kau sendiri bagaimana?", "Baik, terima kasih sudah bertanya. Hari ini kau bagaimana?", "Senang bisa ngobrol. Kau apa kabar?"] : ["Baik, makasih sudah menanyakan. Kamu sendiri bagaimana?", "Baik kok! Senang bisa ngobrol denganmu.", "Baik, bah. Semoga harimu juga menyenangkan."]);
   }
   const placeMention = latest.match(/\b(?:aku|saya|kami|keluargaku|keluarga saya)\b.{0,35}\b(?:di|dari|asal|tinggal di)\s+(Samosir|Jakarta|Medan|Toba|Balige|Tarutung|Bandung|Surabaya|Pematangsiantar)\b/i)?.[1]
     ?? (/^(Samosir|Jakarta|Medan|Toba|Balige|Tarutung|Bandung|Surabaya|Pematangsiantar)[!. ]*$/i.test(latest.trim()) ? latest.trim().replace(/[!. ]+$/, "") : null);
