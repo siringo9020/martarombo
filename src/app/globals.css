@@ -15,3 +15,15 @@
 .subheading{font:700 1.35rem Georgia,serif;color:var(--maroon);margin:34px 0 16px}.category-grid{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:12px}.category-card{display:flex;flex-direction:column;gap:5px;border:1px solid var(--line);background:#fff;border-radius:13px;padding:15px}.category-card span{font-size:1.3rem;color:var(--red)}.category-card strong{font-size:.84rem;color:var(--maroon)}.category-card small,.result-count{font-size:.77rem;color:#79675e}.result-count{margin:4px 0 13px}.load-more{display:flex;margin:25px auto}.index-note{margin-top:25px}.index-note a,.source-link{color:var(--red);font-weight:700;text-decoration:underline}.name-list{display:flex;flex-wrap:wrap;gap:8px}.name-list a{border:1px solid #ead8cf;border-radius:999px;padding:8px 12px;background:#fff9f5;color:var(--maroon);font-size:.82rem;font-weight:700}.name-list a:hover{border-color:var(--red)}.not-found{text-align:center;padding:85px 0}.not-found h1{font:700 clamp(2.2rem,5vw,4rem) Georgia,serif;color:var(--maroon);margin:8px 0}.not-found p{color:#66564f}.not-found>div{display:flex;gap:12px;justify-content:center;flex-wrap:wrap;margin-top:25px}@media(max-width:800px){.category-grid{grid-template-columns:repeat(2,minmax(0,1fr))}}
 .admin-page>section{background:#fff;border-color:var(--line);border-radius:16px;box-shadow:0 4px 15px #5737280d}.admin-page>section h2{color:var(--maroon);font-family:Georgia,serif}.admin-page label{color:#5c4a42}
 @media(max-width:650px){.hero-art{object-position:18% center}.hero-inner{grid-template-columns:minmax(0,1fr)}.hero-copy,.join-card{min-width:0}.hero-benefits{flex-wrap:wrap;justify-content:space-around}.hero-benefits span{min-width:86px}.join-card h2{font-size:1.32rem}.community-frame,.live-workspace,.community-workspace{min-width:0}}
+
+/* Give the conversation its own full-width row on phones and portrait tablets. */
+@media(max-width:900px){
+  .community-frame{grid-template-columns:minmax(0,1fr)}
+  .community-sidebar{min-width:0}
+  .live-workspace{height:auto;grid-template-columns:minmax(0,1fr);grid-template-rows:auto auto}
+  .online-pane{max-height:280px;border-right:0;border-bottom:1px solid var(--line)}
+  .chat-pane{width:100%}
+  .chat-empty,.conversation-root,.preview-pane{height:auto;min-height:480px}
+  .conversation-header>div{min-width:0;overflow-wrap:anywhere}
+  .conversation-header .close-conversation{flex:none}
+}
